@@ -1,4 +1,5 @@
-const users = require("../data/users");
+
+const prisma = require("../config/prisma");
 const { hashPassword, comparePassword } = require("../utils/hashPassword");
 const generateToken = require("../utils/generateToken");
 
@@ -6,10 +7,13 @@ const generateToken = require("../utils/generateToken");
 async function registerUser(userData) {
     const { name, email, password } = userData;
 
-    // Check if email already exists
-    const existingUser = users.find(
-        user => user.email === email.toLowerCase()
-    );
+    // Convert email to lowercase
+    const normalizedEmail = email.toLowerCase();
+
+    // Check whether the email already exists in PostgreSQL
+    const existingUser = await prisma.user.findUnique({
+        where: { email: normalizedEmail }
+    });
 
     if (existingUser) {
         return null;
@@ -18,24 +22,20 @@ async function registerUser(userData) {
     // Hash the password
     const hashedPassword = await hashPassword(password);
 
-    // Create new user
-    const newUser = {
-        id: users.length > 0
-            ? Math.max(...users.map(user => user.id)) + 1
-            : 1,
-        name,
-        email: email.toLowerCase(),
-        password: hashedPassword,
-        role: "user"
-    };
+    // Save the new user in PostgreSQL
+    const newUser = await prisma.user.create({
+        data: {
+            name,
+            email: normalizedEmail,
+            password: hashedPassword,
+            role: "user"
+        }
+    });
 
-    // Save user
-    users.push(newUser);
-
-    // Generate token
+    // Generate JWT token
     const token = generateToken(newUser);
 
-    // Return user without password
+    // Remove password before returning user information
     const { password: savedPassword, ...safeUser } = newUser;
 
     return {
@@ -46,16 +46,16 @@ async function registerUser(userData) {
 
 // Login an existing user
 async function loginUser(email, password) {
-    // Find user by email
-    const user = users.find(
-        user => user.email === email.toLowerCase()
-    );
+    // Find user in PostgreSQL
+    const user = await prisma.user.findUnique({
+        where: { email: email.toLowerCase() }
+    });
 
     if (!user) {
         return null;
     }
 
-    // Compare entered password with stored hash
+    // Compare entered password with stored password hash
     const isPasswordCorrect = await comparePassword(
         password,
         user.password
@@ -65,10 +65,10 @@ async function loginUser(email, password) {
         return null;
     }
 
-    // Generate token
+    // Generate JWT token
     const token = generateToken(user);
 
-    // Return user without password
+    // Remove password before returning user information
     const { password: savedPassword, ...safeUser } = user;
 
     return {
@@ -77,7 +77,6 @@ async function loginUser(email, password) {
     };
 }
 
-// Export functions
 module.exports = {
     registerUser,
     loginUser

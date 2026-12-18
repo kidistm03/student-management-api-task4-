@@ -1,11 +1,12 @@
+
 const authService = require("../services/authService");
+const prisma = require("../config/prisma");
 
 // Register a new user
 async function register(req, res, next) {
     try {
         const result = await authService.registerUser(req.body);
 
-        // Check if email already exists
         if (!result) {
             return res.status(409).json({
                 success: false,
@@ -31,7 +32,6 @@ async function login(req, res, next) {
 
         const result = await authService.loginUser(email, password);
 
-        // Check login details
         if (!result) {
             return res.status(401).json({
                 success: false,
@@ -49,27 +49,41 @@ async function login(req, res, next) {
         next(error);
     }
 }
-function getMe(req, res) {
-    const users = require("../data/users");
 
-    // Find the logged-in user using the ID from the token
-    const user = users.find(user => user.id === req.user.id);
-
-    if (!user) {
-        return res.status(404).json({
-            success: false,
-            message: "User not found"
+// Get the currently logged-in user
+async function getMe(req, res, next) {
+    try {
+        // Find the user in PostgreSQL using the ID from the JWT
+        const user = await prisma.user.findUnique({
+            where: { id: req.user.id },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                role: true,
+                createdAt: true,
+                updatedAt: true
+            }
         });
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            data: user
+        });
+
+    } catch (error) {
+        next(error);
     }
-
-    // Remove the password before sending the user data
-    const { password, ...safeUser } = user;
-
-    res.status(200).json({
-        success: true,
-        data: safeUser
-    });
 }
+
+// Logout a user
 function logout(req, res) {
     res.status(200).json({
         success: true,
@@ -77,5 +91,4 @@ function logout(req, res) {
     });
 }
 
-// Export controller functions
 module.exports = { register, login, getMe, logout };
