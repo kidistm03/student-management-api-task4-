@@ -2,32 +2,43 @@ const prisma = require("../config/prisma");
 const { hashPassword } = require("../utils/hashPassword");
 
 async function main() {
-    const adminEmail = process.env.ADMIN_EMAIL.toLowerCase();
+    const name = process.env.ADMIN_NAME;
+    const email = process.env.ADMIN_EMAIL.toLowerCase();
+    const password = process.env.ADMIN_PASSWORD;
+
+    // Hash the admin password
+    const hashedPassword = await hashPassword(password);
 
     // Check whether the admin already exists
     const existingAdmin = await prisma.user.findUnique({
-        where: { email: adminEmail }
+        where: { email }
     });
 
     if (existingAdmin) {
-        console.log("Admin account already exists.");
-        return;
+        // Update the existing admin account
+        await prisma.user.update({
+            where: { email },
+            data: {
+                name,
+                password: hashedPassword,
+                role: "admin"
+            }
+        });
+
+        console.log("Admin account updated successfully.");
+    } else {
+        // Create a new admin account
+        await prisma.user.create({
+            data: {
+                name,
+                email,
+                password: hashedPassword,
+                role: "admin"
+            }
+        });
+
+        console.log("Admin account created successfully.");
     }
-
-    // Hash the admin password
-    const hashedPassword = await hashPassword(process.env.ADMIN_PASSWORD);
-
-    // Create the admin account
-    await prisma.user.create({
-        data: {
-            name: process.env.ADMIN_NAME,
-            email: adminEmail,
-            password: hashedPassword,
-            role: "admin"
-        }
-    });
-
-    console.log("Admin account created successfully.");
 }
 
 main()
