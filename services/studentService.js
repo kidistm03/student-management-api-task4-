@@ -1,110 +1,148 @@
-const students = require("../data/students");
+
+const prisma = require("../config/prisma");
 
 // Get all students
-function getAllStudents() {
-    return students;
+async function getAllStudents() {
+    return await prisma.student.findMany({
+        orderBy: { id: "asc" }
+    });
 }
 
 // Get one student by ID
-function getStudentById(id) {
-    return students.find(student => student.id === Number(id));
+async function getStudentById(id) {
+    return await prisma.student.findUnique({
+        where: { id: Number(id) }
+    });
 }
 
 // Create a new student
-function createStudent(studentData) {
-    const newStudent = {
-        id: students.length > 0
-            ? Math.max(...students.map(student => student.id)) + 1
-            : 1,
-        ...studentData
-    };
-
-    students.push(newStudent);
-
-    return newStudent;
+async function createStudent(studentData) {
+    return await prisma.student.create({
+        data: studentData
+    });
 }
 
 // Update an existing student
-function updateStudent(id, updatedData) {
-    const student = getStudentById(id);
+async function updateStudent(id, updatedData) {
+    // Check whether the student exists
+    const existingStudent = await getStudentById(id);
 
-    if (!student) {
+    if (!existingStudent) {
         return null;
     }
 
-    Object.assign(student, updatedData);
-
-    return student;
+    return await prisma.student.update({
+        where: { id: Number(id) },
+        data: updatedData
+    });
 }
 
-
 // Delete a student
-function deleteStudent(id) {
-    const studentIndex = students.findIndex(
-        student => student.id === Number(id)
-    );
+async function deleteStudent(id) {
+    // Check whether the student exists
+    const existingStudent = await getStudentById(id);
 
-    if (studentIndex === -1) {
+    if (!existingStudent) {
         return null;
     }
 
-    const deletedStudent = students.splice(studentIndex, 1);
-
-    return deletedStudent[0];
+    return await prisma.student.delete({
+        where: { id: Number(id) }
+    });
 }
 
 // Search and filter students
-function searchStudents(filters) {
-    let result = students;
+async function searchStudents(filters) {
+    const where = {};
 
     // Search by student name
     if (filters.name) {
-        result = result.filter(student =>
-            student.name.toLowerCase().includes(filters.name.toLowerCase())
-        );
+        where.name = {
+            contains: filters.name,
+            mode: "insensitive"
+        };
     }
 
     // Filter by course
     if (filters.course) {
-        result = result.filter(student =>
-            student.course.toLowerCase() === filters.course.toLowerCase()
-        );
+        where.course = {
+            equals: filters.course,
+            mode: "insensitive"
+        };
     }
 
     // Filter by status
     if (filters.status) {
-        result = result.filter(student =>
-            student.status.toLowerCase() === filters.status.toLowerCase()
-        );
+        where.status = {
+            equals: filters.status,
+            mode: "insensitive"
+        };
     }
 
-    return result;
+    // Filter by minimum GPA
+    if (filters.minGpa !== undefined) {
+        where.gpa = {
+            gte: Number(filters.minGpa)
+        };
+    }
+
+    return await prisma.student.findMany({
+        where,
+        orderBy: { id: "asc" }
+    });
 }
 
- // Get student statistics
-function getStudentStats() {
-    const totalStudents = students.length;
+// Get student statistics
+async function getStudentStats() {
+    const totalStudents = await prisma.student.count();
 
-    const activeStudents = students.filter(
-        student => student.status.toLowerCase() === "active"
-    ).length;
+    const activeStudents = await prisma.student.count({
+        where: {
+            status: {
+                equals: "Active",
+                mode: "insensitive"
+            }
+        }
+    });
 
-    const inactiveStudents = students.filter(
-        student => student.status.toLowerCase() === "inactive"
-    ).length;
+    const inactiveStudents = await prisma.student.count({
+        where: {
+            status: {
+                equals: "Inactive",
+                mode: "insensitive"
+            }
+        }
+    });
 
-    const averageGPA = totalStudents > 0
-        ? students.reduce((total, student) => total + student.gpa, 0) / totalStudents
-        : 0;
+    const averageResult = await prisma.student.aggregate({
+        _avg: {
+            gpa: true
+        }
+    });
+
+    const courseCounts = await prisma.student.groupBy({
+        by: ["course"],
+        _count: {
+            id: true
+        },
+        orderBy: {
+            course: "asc"
+        }
+    });
 
     return {
         totalStudents,
         activeStudents,
         inactiveStudents,
-        averageGPA: Number(averageGPA.toFixed(2))
+        averageGPA: Number(
+            (averageResult._avg.gpa || 0).toFixed(2)
+        ),
+        studentsPerCourse: courseCounts.map(item => ({
+            course: item.course,
+            count: item._count.id
+        }))
     };
 }
-
 
 // Export service functions
 module.exports = {
