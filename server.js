@@ -9,6 +9,7 @@ const prisma = require("./config/prisma");
 
 // Import middleware
 const logger = require("./middleware/logger");
+const notFound = require("./middleware/notFound");
 const errorHandler = require("./middleware/errorHandler");
 
 // Import routes
@@ -35,6 +36,9 @@ app.use("/api/students", studentRoutes);
 app.get("/", (req, res) => {
     res.send("Welcome to Student Management API!");
 });
+
+// Handle routes that do not exist
+app.use(notFound);
 
 // Global error handler
 app.use(errorHandler);
