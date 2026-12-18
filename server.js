@@ -15,9 +15,6 @@ const errorHandler = require("./middleware/errorHandler");
 const studentRoutes = require("./routes/studentRoutes");
 const authRoutes = require("./routes/authRoutes");
 
-// Import password hashing function
-const { hashPassword } = require("./utils/hashPassword");
-
 // Create Express application
 const app = express();
 
@@ -42,54 +39,12 @@ app.get("/", (req, res) => {
 // Global error handler
 app.use(errorHandler);
 
-// Create admin account in PostgreSQL
-async function createAdmin() {
-    const name = process.env.ADMIN_NAME;
-    const email = process.env.ADMIN_EMAIL;
-    const password = process.env.ADMIN_PASSWORD;
-
-    if (!name || !email || !password) {
-        console.log("Admin information is missing from .env");
-        return;
-    }
-
-    const normalizedEmail = email.toLowerCase();
-
-    // Check whether the admin email already exists
-    const existingAdmin = await prisma.user.findUnique({
-        where: { email: normalizedEmail }
-    });
-
-    if (existingAdmin) {
-        console.log("An account with the admin email already exists.");
-        return;
-    }
-
-    // Hash the admin password
-    const hashedPassword = await hashPassword(password);
-
-    // Save admin in PostgreSQL
-    await prisma.user.create({
-        data: {
-            name,
-            email: normalizedEmail,
-            password: hashedPassword,
-            role: "admin"
-        }
-    });
-
-    console.log("Admin account created successfully.");
-}
-
 // Start server
 async function startServer() {
     try {
         // Connect to PostgreSQL
         await prisma.$connect();
         console.log("Connected to PostgreSQL successfully.");
-
-        // Create admin account if needed
-        await createAdmin();
 
         // Start Express server
         app.listen(PORT, () => {
