@@ -1,6 +1,6 @@
 const { body, validationResult } = require("express-validator");
 
-// Validate student information
+// Validate student information when creating or fully updating
 const validateStudent = [
     body("name")
         .trim()
@@ -15,7 +15,8 @@ const validateStudent = [
 
     body("age")
         .isInt({ min: 1, max: 100 })
-        .withMessage("Age must be between 1 and 100"),
+        .withMessage("Age must be between 1 and 100")
+        .toInt(),
 
     body("course")
         .trim()
@@ -24,13 +25,16 @@ const validateStudent = [
 
     body("gpa")
         .isFloat({ min: 0, max: 4 })
-        .withMessage("GPA must be between 0 and 4"),
+        .withMessage("GPA must be between 0 and 4")
+        .toFloat(),
 
     body("status")
+        .optional()
         .isIn(["Active", "Inactive"])
         .withMessage("Status must be Active or Inactive")
 ];
-// Validate only the fields provided during a partial update
+
+// Validate only fields provided during a partial update
 const validateStudentPatch = [
     body("name")
         .optional()
@@ -48,7 +52,8 @@ const validateStudentPatch = [
     body("age")
         .optional()
         .isInt({ min: 1, max: 100 })
-        .withMessage("Age must be between 1 and 100"),
+        .withMessage("Age must be between 1 and 100")
+        .toInt(),
 
     body("course")
         .optional()
@@ -59,14 +64,16 @@ const validateStudentPatch = [
     body("gpa")
         .optional()
         .isFloat({ min: 0, max: 4 })
-        .withMessage("GPA must be between 0 and 4"),
+        .withMessage("GPA must be between 0 and 4")
+        .toFloat(),
 
     body("status")
         .optional()
         .isIn(["Active", "Inactive"])
         .withMessage("Status must be Active or Inactive")
 ];
-// Check whether validation produced errors
+
+// Check validation errors
 function checkStudentValidation(req, res, next) {
     const errors = validationResult(req);
 

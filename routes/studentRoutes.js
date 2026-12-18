@@ -4,22 +4,18 @@ const router = express.Router();
 // Import student controller
 const studentController = require("../controllers/studentController");
 
-// Import authentication middleware
+// Import middleware
 const authenticateToken = require("../middleware/authMiddleware");
-
-// Import role authorization middleware
 const authorizeRole = require("../middleware/roleMiddleware");
+
 const {
     validateStudent,
     validateStudentPatch,
     checkStudentValidation
 } = require("../middleware/validateStudent");
 
-// Get all students (admin and user)
+// Get students with optional search and filters
 router.get("/", authenticateToken, studentController.getAllStudents);
-
-// Search students (admin and user)
-router.get("/search", authenticateToken, studentController.searchStudents);
 
 // Get statistics (admin only)
 router.get(
@@ -29,7 +25,7 @@ router.get(
     studentController.getStudentStats
 );
 
-// Get one student (admin and user)
+// Get one student (admin and regular user)
 router.get("/:id", authenticateToken, studentController.getStudentById);
 
 // Create student (admin only)
@@ -51,8 +47,8 @@ router.put(
     checkStudentValidation,
     studentController.updateStudent
 );
-// Partially update a student
-// Partially update a student
+
+// Partially update student (admin only)
 router.patch(
     "/:id",
     authenticateToken,
@@ -70,5 +66,4 @@ router.delete(
     studentController.deleteStudent
 );
 
-// Export router
 module.exports = router;
